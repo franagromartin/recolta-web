@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Recolta · De albarán a ERP, sin teclear</title>
+<meta name="description" content="Recolta lee tus facturas y albaranes con IA y los deja listos en tu ERP. Tú solo revisas y confirmas. Sin cambiar de sistema, sin reescribir nada. On-premise." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        colors: {
+          brand: { 50:'#eef2f8',100:'#dce5f1',200:'#bccce1',300:'#92aacd',400:'#6685b4',500:'#456db5',600:'#375586',700:'#2e4a7d',800:'#1f3969',900:'#182d52' },
+          gold: '#F4B740',
+          ink: '#2C3E50', 'ink-soft':'#7F8C8D', canvas:'#F0F2F5', line:'#D5D8DC',
+          success:'#27AE60', warning:'#F39C12',
+        },
+      },
+    },
+  }
+</script>
+<style>
+  html { scroll-behavior: smooth; }
+  .hero-grad { background: radial-gradient(1200px 600px at 80% -10%, #2e4a7d 0%, #1f3969 45%, #182d52 100%); }
+  .card-shadow { box-shadow: 0 10px 30px -12px rgba(24,45,82,.25); }
+  .fade-line { background: linear-gradient(90deg, transparent, #D5D8DC, transparent); }
+</style>
+</head>
+<body class="bg-canvas font-sans text-ink antialiased">
+
+<!-- ====== ISOTIPO reutilizable (espiga de datos) ====== -->
+<template id="isotipo">
+  <svg viewBox="0 0 64 64" class="h-9 w-9" role="img" aria-label="Recolta">
+    <rect x="0" y="0" width="64" height="64" rx="14" fill="#375586"/>
+    <g transform="translate(32,31) scale(1.25) translate(-32,-31)">
+      <rect x="30.5" y="19" width="3" height="31" rx="1.5" fill="#F0F2F5"/>
+      <rect x="23" y="49.4" width="18" height="3" rx="1.5" fill="#F0F2F5"/>
+      <path d="M32 10 C 35.6 14.2, 36.2 18.6, 32 22.4 C 27.8 18.6, 28.4 14.2, 32 10 Z" fill="#F4B740"/>
+      <path d="M31 22.5 C 26.3 24.3, 24.5 28.2, 26 32.3 C 30.5 30.5, 32.2 26.6, 31 22.5 Z" fill="#F0F2F5"/>
+      <path d="M33 22.5 C 37.7 24.3, 39.5 28.2, 38 32.3 C 33.5 30.5, 31.8 26.6, 33 22.5 Z" fill="#F0F2F5"/>
+      <path d="M30.5 30 C 25.5 31.9, 23.5 36.1, 25.1 40.5 C 30.1 38.6, 32.1 34.4, 30.5 30 Z" fill="#F4B740"/>
+      <path d="M33.5 30 C 38.5 31.9, 40.5 36.1, 38.9 40.5 C 33.9 38.6, 31.9 34.4, 33.5 30 Z" fill="#F4B740"/>
+      <path d="M30.1 37.8 C 24.8 39.8, 22.6 44.3, 24.3 48.8 C 29.6 46.8, 31.8 42.3, 30.1 37.8 Z" fill="#F0F2F5"/>
+      <path d="M33.9 37.8 C 39.2 39.8, 41.4 44.3, 39.7 48.8 C 34.4 46.8, 32.2 42.3, 33.9 37.8 Z" fill="#F0F2F5"/>
+    </g>
+  </svg>
+</template>
+
+<!-- ====== NAV ====== -->
+<header class="sticky top-0 z-50 border-b border-line/70 bg-white/85 backdrop-blur">
+  <nav class="mx-auto flex max-w-7xl items-center justify-between px-5 py-3">
+    <a href="#top" class="flex items-center gap-2.5">
+      <span data-iso></span>
+      <span class="flex flex-col leading-none">
+        <span class="text-xl font-semibold tracking-tight text-ink">Recolta</span>
+        <span class="-mt-0.5 flex translate-x-[3.25rem] items-center gap-0.5 text-[11px] font-medium text-ink-soft">
+          by <span class="font-semibold text-brand-600">Luyra</span>
+        </span>
+      </span>
+    </a>
+    <div class="hidden items-center gap-7 text-sm font-medium text-ink-soft md:flex">
+      <a href="#como" class="hover:text-brand-700">Cómo funciona</a>
+      <a href="#funciones" class="hover:text-brand-700">Funciones</a>
+      <a href="#chat" class="hover:text-brand-700">Asistente IA</a>
+      <a href="#precios" class="hover:text-brand-700">Precios</a>
+      <a href="#faq" class="hover:text-brand-700">FAQ</a>
+    </div>
+    <a href="#demo" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700">Solicita una demo</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<!-- ====== HERO ====== -->
+<section class="hero-grad relative overflow-hidden text-white">
+  <div class="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 lg:grid-cols-2 lg:py-28">
+    <div>
+      <span class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">
+        <span class="h-1.5 w-1.5 rounded-full bg-gold"></span> Se conecta a tu ERP, sin cambiarlo · On-premise
+      </span>
+      <h1 class="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
+        De albarán a ERP,<br><span class="text-gold">sin teclear.</span>
+      </h1>
+      <p class="mt-6 max-w-xl text-lg leading-relaxed text-white/80">
+        Recolta lee tus <strong class="text-white">facturas y albaranes con IA</strong> y los deja listos en tu ERP —el que ya uses, o el sistema que tengas montado.
+        Tú solo revisas y confirmas. Sin cambiar de ERP, sin reescribir nada.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        <a href="#demo" class="rounded-lg bg-gold px-6 py-3 text-base font-semibold text-brand-900 shadow-lg transition hover:brightness-105">Solicita una demo con tus datos</a>
+        <a href="#como" class="rounded-lg border border-white/25 px-6 py-3 text-base font-semibold text-white transition hover:bg-white/10">Ver cómo funciona</a>
+      </div>
+      <p class="mt-6 text-sm text-white/55">Ya en uso en explotaciones agrícolas reales.</p>
+    </div>
+
+    <!-- Mockup: pantalla de revisión -->
+    <div class="relative">
+      <div class="card-shadow rounded-2xl border border-white/10 bg-white p-4 text-ink">
+        <div class="flex items-center justify-between border-b border-line pb-3">
+          <div class="flex items-center gap-2 text-sm font-semibold"><span class="h-2 w-2 rounded-full bg-warning"></span> Revisión · Albarán A-2451</div>
+          <span class="rounded-md bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">en revisión</span>
+        </div>
+        <table class="mt-3 w-full text-xs">
+          <thead class="text-ink-soft">
+            <tr class="text-left"><th class="py-1 font-medium">Descripción</th><th class="font-medium">Producto ERP</th><th class="text-right font-medium">Importe</th></tr>
+          </thead>
+          <tbody class="divide-y divide-line">
+            <tr><td class="py-2 pr-2">FUNGICIDA 5L</td><td><span class="rounded bg-success/10 px-1.5 py-0.5 text-[11px] font-medium text-success">✓ Fungicida 5L</span></td><td class="text-right tabular-nums">175,00 €</td></tr>
+            <tr><td class="py-2 pr-2">ABONO 25KG</td><td><span class="rounded bg-success/10 px-1.5 py-0.5 text-[11px] font-medium text-success">✓ Abono granulado 25kg</span></td><td class="text-right tabular-nums">110,00 €</td></tr>
+            <tr><td class="py-2 pr-2">PORTES</td><td><span class="rounded bg-line/60 px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">sin mapeo</span></td><td class="text-right tabular-nums">18,00 €</td></tr>
+          </tbody>
+        </table>
+        <div class="mt-3 flex items-center justify-between rounded-lg bg-canvas px-3 py-2 text-xs">
+          <span class="text-ink-soft">Imputación: <strong class="text-ink">Finca Norte · Cultivo</strong> · 100%</span>
+          <button class="rounded-md bg-success px-3 py-1 font-semibold text-white">Confirmar</button>
+        </div>
+      </div>
+      <div class="card-shadow absolute -bottom-6 -left-6 hidden w-56 rounded-xl border border-line bg-white p-3 text-ink sm:block">
+        <p class="text-[11px] font-medium text-ink-soft">Horas ahorradas / mes</p>
+        <p class="text-2xl font-bold text-brand-700">128 h</p>
+        <div class="mt-1 h-1.5 w-full rounded-full bg-canvas"><div class="h-1.5 w-4/5 rounded-full bg-gold"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====== TIRA DE CONFIANZA ====== -->
+<section class="border-b border-line bg-white">
+  <div class="mx-auto grid max-w-7xl gap-4 px-5 py-6 text-center text-sm font-medium text-ink-soft sm:grid-cols-3">
+    <div>🔗 Funciona con <strong class="text-ink">tu ERP</strong> (o el sistema que tengas), sin cambiarlo</div>
+    <div>🖥️ <strong class="text-ink">On-premise</strong>: el dato no sale de tu servidor</div>
+    <div>✍️ La IA propone, <strong class="text-ink">tú confirmas</strong> siempre</div>
+  </div>
+</section>
+
+<!-- ====== PROBLEMA ====== -->
+<section class="mx-auto max-w-7xl px-5 py-20">
+  <div class="mx-auto max-w-3xl text-center">
+    <p class="text-sm font-semibold uppercase tracking-wider text-brand-600">El problema</p>
+    <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Teclear facturas a mano cuesta cientos de horas</h2>
+    <p class="mt-4 text-lg text-ink-soft">Cada factura, con su imputación analítica, son <strong class="text-ink">3–6 minutos</strong>. Una explotación media mueve <strong class="text-ink">500–1.500 documentos al mes</strong>: horas perdidas, errores de tecleo y una analítica que acaba descuadrando.</p>
+  </div>
+  <div class="mt-12 grid gap-6 sm:grid-cols-3">
+    <div class="rounded-xl border border-line bg-white p-6 text-center"><p class="text-4xl font-extrabold text-brand-700">450–1.500&nbsp;€</p><p class="mt-1 text-sm text-ink-soft">de coste administrativo al mes en meter documentos</p></div>
+    <div class="rounded-xl border border-line bg-white p-6 text-center"><p class="text-4xl font-extrabold text-brand-700">3–6&nbsp;min</p><p class="mt-1 text-sm text-ink-soft">por cada factura tecleada y casada a mano</p></div>
+    <div class="rounded-xl border border-line bg-white p-6 text-center"><p class="text-4xl font-extrabold text-brand-700">&gt;90&nbsp;%</p><p class="mt-1 text-sm text-ink-soft">de ese tiempo lo elimina Recolta</p></div>
+  </div>
+</section>
+
+<!-- ====== CÓMO FUNCIONA ====== -->
+<section id="como" class="bg-white py-20">
+  <div class="mx-auto max-w-7xl px-5">
+    <div class="mx-auto max-w-3xl text-center">
+      <p class="text-sm font-semibold uppercase tracking-wider text-brand-600">Cómo funciona</p>
+      <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Del documento al ERP en cuatro pasos</h2>
+    </div>
+    <div class="mt-14 grid gap-8 md:grid-cols-4">
+      <div class="relative">
+        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-lg font-bold text-white">1</div>
+        <h3 class="mt-4 text-lg font-semibold">Entra el documento</h3>
+        <p class="mt-2 text-sm text-ink-soft">Por email, carpeta del escáner o subida. Recolta lo recoge solo, 24/7.</p>
+      </div>
+      <div>
+        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-lg font-bold text-white">2</div>
+        <h3 class="mt-4 text-lg font-semibold">La IA lo lee y empareja</h3>
+        <p class="mt-2 text-sm text-ink-soft">Contra <strong class="text-ink">tu catálogo real</strong> —de los miles de artículos de tu ERP a los pocos que te compra ese proveedor— y propone proyecto y partida.</p>
+      </div>
+      <div>
+        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-lg font-bold text-white">3</div>
+        <h3 class="mt-4 text-lg font-semibold">Tú revisas y confirmas</h3>
+        <p class="mt-2 text-sm text-ink-soft">La pantalla de revisión es el corazón: la IA propone, tú mandas. Nada se sincroniza sin tu visto bueno.</p>
+      </div>
+      <div>
+        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gold text-lg font-bold text-brand-900">4</div>
+        <h3 class="mt-4 text-lg font-semibold">Se registra en tu ERP</h3>
+        <p class="mt-2 text-sm text-ink-soft">El albarán entra como uno nativo, con su imputación analítica. Y Recolta <strong class="text-ink">aprende</strong> de tus correcciones.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====== FUNCIONES ====== -->
+<section id="funciones" class="mx-auto max-w-7xl px-5 py-20">
+  <div class="mx-auto max-w-3xl text-center">
+    <p class="text-sm font-semibold uppercase tracking-wider text-brand-600">Funciones</p>
+    <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Todo lo que un OCR genérico no hace</h2>
+  </div>
+  <div class="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <!-- card -->
+    <div class="rounded-xl border border-line bg-white p-6"><div class="text-2xl">🤖</div><h3 class="mt-3 font-semibold">Lectura con IA de visión</h3><p class="mt-1.5 text-sm text-ink-soft">Lee PDFs e imágenes, separa varias facturas en un mismo fichero y entiende incluso anotaciones a mano.</p></div>
+    <div class="rounded-xl border border-line bg-white p-6"><div class="text-2xl">🎯</div><h3 class="mt-3 font-semibold">Emparejado a tu catálogo real</h3><p class="mt-1.5 text-sm text-ink-soft">Distingue formatos y envases (5L ≠ 1L) y casa cada línea con el artículo exacto de tu ERP.</p></div>
+    <div class="rounded-xl border border-line bg-white p-6"><div class="text-2xl">✅</div><h3 class="mt-3 font-semibold">Pantalla de revisión</h3><p class="mt-1.5 text-sm text-ink-soft">Semáforo de confianza, visor del original y un clic para confirmar. El humano siempre al mando.</p></div>
+    <div class="rounded-xl border border-line bg-white p-6"><div class="text-2xl">🧠</div><h3 class="mt-3 font-semibold">Memoria que aprende</h3><p class="mt-1.5 text-sm text-ink-soft">Cada corrección se recuerda: producto, partida y finca→proyecto. No te vuelve a preguntar lo mismo.</p></div>
+    <div class="rounded-xl border border-line bg-white p-6"><div class="text-2xl">💬</div><h3 class="mt-3 font-semibold">Pregúntale a tus facturas</h3><p class="mt-1.5 text-sm text-ink-soft">Un asistente que responde en tu idioma: gasto por finca, sin casar, €/ha… y lo exporta a Excel.</p></div>
+    <div class="rounded-xl border border-line bg-white p-6"><div class="text-2xl">📥</div><h3 class="mt-3 font-semibold">Multicanal</h3><p class="mt-1.5 text-sm text-ink-soft">Email corporativo, carpeta del escáner y subida manual: todo cae en la misma bandeja.</p></div>
+    <div class="rounded-xl border border-line bg-white p-6"><div class="text-2xl">📊</div><h3 class="mt-3 font-semibold">Imputación analítica y repartos</h3><p class="mt-1.5 text-sm text-ink-soft">Reparte el coste por finca/proyecto, con plantillas y reparto por hectáreas.</p></div>
+    <div class="rounded-xl border border-line bg-white p-6"><div class="text-2xl">🔗</div><h3 class="mt-3 font-semibold">Casación factura ↔ albarán</h3><p class="mt-1.5 text-sm text-ink-soft">Cruza la factura con sus albaranes y compara precios para cazar errores antes de pagar.</p></div>
+    <div class="rounded-xl border border-line bg-white p-6"><div class="text-2xl">🛡️</div><h3 class="mt-3 font-semibold">On-premise y seguro</h3><p class="mt-1.5 text-sm text-ink-soft">Corre en tu propio servidor, junto a tu ERP. Tus datos no salen de tu red.</p></div>
+  </div>
+</section>
+
+<!-- ====== DIFERENCIADOR ====== -->
+<section class="bg-brand-900 py-20 text-white">
+  <div class="mx-auto grid max-w-7xl items-center gap-12 px-5 lg:grid-cols-2">
+    <div>
+      <p class="text-sm font-semibold uppercase tracking-wider text-gold">El foso</p>
+      <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">No es un OCR genérico. Habla el idioma de tu ERP.</h2>
+      <p class="mt-5 text-lg leading-relaxed text-white/75">La diferencia no es leer un PDF —eso lo hace cualquiera—. Es dejarlo <strong class="text-white">registrado correctamente en TU ERP</strong>: tu catálogo, tus proveedores, tus proyectos analíticos, tus cuentas contables. Ahí es donde se pierde el tiempo, y donde Recolta gana.</p>
+      <ul class="mt-7 space-y-3 text-white/85">
+        <li class="flex gap-3"><span class="text-gold">✓</span> Empareja contra <strong>todo el catálogo real</strong> de tu ERP, no contra texto suelto.</li>
+        <li class="flex gap-3"><span class="text-gold">✓</span> Da de alta artículos y proveedores nuevos siguiendo tus reglas contables.</li>
+        <li class="flex gap-3"><span class="text-gold">✓</span> Imputa a la analítica como lo harías tú, y aprende tu forma de trabajar.</li>
+      </ul>
+    </div>
+    <div class="rounded-2xl border border-white/10 bg-white/5 p-6">
+      <table class="w-full text-sm">
+        <thead><tr class="text-left text-white/60"><th class="pb-3 font-medium">&nbsp;</th><th class="pb-3 font-medium">OCR genérico</th><th class="pb-3 font-medium text-gold">Recolta</th></tr></thead>
+        <tbody class="divide-y divide-white/10">
+          <tr><td class="py-3 text-white/80">Lee el documento</td><td>✓</td><td class="text-gold">✓</td></tr>
+          <tr><td class="py-3 text-white/80">Empareja a tu catálogo real del ERP</td><td class="text-white/30">—</td><td class="text-gold">✓</td></tr>
+          <tr><td class="py-3 text-white/80">Imputación analítica por finca</td><td class="text-white/30">—</td><td class="text-gold">✓</td></tr>
+          <tr><td class="py-3 text-white/80">Aprende de tus correcciones</td><td class="text-white/30">—</td><td class="text-gold">✓</td></tr>
+          <tr><td class="py-3 text-white/80">Tus datos en tu servidor</td><td class="text-white/30">según</td><td class="text-gold">✓ siempre</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ====== ASISTENTE IA (CHAT) ====== -->
+<section id="chat" class="mx-auto max-w-7xl px-5 py-20">
+  <div class="grid items-center gap-12 lg:grid-cols-2">
+    <div>
+      <p class="text-sm font-semibold uppercase tracking-wider text-brand-600">Asistente IA</p>
+      <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Pregúntale a tus facturas, en tu idioma</h2>
+      <p class="mt-5 text-lg text-ink-soft">Sin menús ni hojas de cálculo. Pregunta en lenguaje natural y Recolta te responde con datos reales de tu ERP —y te lo exporta a Excel.</p>
+      <ul class="mt-6 space-y-2 text-ink">
+        <li class="flex gap-2"><span class="text-brand-600">›</span> “¿Qué albaranes quedan sin casar este mes?”</li>
+        <li class="flex gap-2"><span class="text-brand-600">›</span> “Gasto en naranjas por finca, con €/ha.”</li>
+        <li class="flex gap-2"><span class="text-brand-600">›</span> “Compárame el gasto en fungicidas con la campaña anterior.”</li>
+      </ul>
+      <p class="mt-6 text-sm text-ink-soft">Solo lectura: el asistente informa, nunca toca nada en tu ERP.</p>
+    </div>
+    <!-- Mockup del chat -->
+    <div class="card-shadow mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-line bg-white">
+      <div class="flex items-center justify-between bg-brand-600 px-4 py-3 text-white">
+        <div class="flex items-center gap-2 text-sm font-semibold">💬 Pregúntale a Recolta</div><span>✕</span>
+      </div>
+      <div class="space-y-3 bg-canvas px-3 py-4 text-sm">
+        <div class="flex justify-end"><div class="rounded-2xl rounded-br-sm bg-brand-600 px-3 py-2 text-white">Gasto en naranjas por finca</div></div>
+        <div class="rounded-2xl rounded-bl-sm border border-line bg-white px-3 py-2">
+          <p class="mb-2">Total <strong>665.668 €</strong>:</p>
+          <table class="w-full text-xs">
+            <thead><tr class="bg-brand-600 text-white"><th class="px-2 py-1 text-left">Finca</th><th class="px-2 py-1 text-right">Importe</th></tr></thead>
+            <tbody>
+              <tr class="bg-white"><td class="border border-line px-2 py-1">Finca Norte</td><td class="border border-line px-2 py-1 text-right tabular-nums">489.253 €</td></tr>
+              <tr class="bg-canvas"><td class="border border-line px-2 py-1">Finca Sur</td><td class="border border-line px-2 py-1 text-right tabular-nums">78.134 €</td></tr>
+              <tr class="bg-white"><td class="border border-line px-2 py-1">Finca Este</td><td class="border border-line px-2 py-1 text-right tabular-nums">52.563 €</td></tr>
+            </tbody>
+          </table>
+          <p class="mt-2 text-[11px] text-ink-soft">🔍 consultó: gasto por cultivo · <span class="font-medium text-success">⬇ Excel</span></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 border-t border-line bg-white px-3 py-2">
+        <div class="flex-1 rounded-lg border border-line px-3 py-2 text-sm text-ink-soft">Escribe tu pregunta…</div>
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white">➤</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====== PRECIOS ====== -->
+<section id="precios" class="bg-white py-20">
+  <div class="mx-auto max-w-7xl px-5">
+    <div class="mx-auto max-w-3xl text-center">
+      <p class="text-sm font-semibold uppercase tracking-wider text-brand-600">Precios</p>
+      <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Un precio que es una fracción de lo que ahorras</h2>
+      <p class="mt-4 text-ink-soft">Implantación única + licencia anual con soporte e IA incluida. Cifras orientativas; el plan se ajusta a tu volumen.</p>
+    </div>
+    <div class="mt-14 grid gap-6 lg:grid-cols-3">
+      <!-- Básico -->
+      <div class="flex flex-col rounded-2xl border border-line bg-white p-7">
+        <h3 class="text-lg font-semibold">Básico</h3>
+        <p class="mt-1 text-sm text-ink-soft">Explotación pequeña</p>
+        <p class="mt-5"><span class="text-4xl font-extrabold">200&nbsp;€</span><span class="text-ink-soft">/mes</span></p>
+        <p class="text-sm text-ink-soft">+ 2.500 € de implantación</p>
+        <ul class="mt-6 space-y-2 text-sm text-ink">
+          <li class="flex gap-2"><span class="text-success">✓</span> 400 documentos/mes incluidos</li>
+          <li class="flex gap-2"><span class="text-success">✓</span> Lectura IA + emparejado a tu ERP</li>
+          <li class="flex gap-2"><span class="text-success">✓</span> Pantalla de revisión y memoria</li>
+          <li class="flex gap-2"><span class="text-success">✓</span> Soporte por email</li>
+        </ul>
+        <a href="#demo" class="mt-7 rounded-lg border border-brand-600 px-4 py-2.5 text-center text-sm font-semibold text-brand-700 transition hover:bg-brand-50">Solicitar demo</a>
+      </div>
+      <!-- Estándar (destacado) -->
+      <div class="relative flex flex-col rounded-2xl border-2 border-brand-600 bg-white p-7 card-shadow">
+        <span class="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gold px-3 py-0.5 text-xs font-bold text-brand-900">El más elegido</span>
+        <h3 class="text-lg font-semibold">Estándar</h3>
+        <p class="mt-1 text-sm text-ink-soft">Explotación / cooperativa mediana</p>
+        <p class="mt-5"><span class="text-4xl font-extrabold">350&nbsp;€</span><span class="text-ink-soft">/mes</span></p>
+        <p class="text-sm text-ink-soft">+ 3.500 € de implantación</p>
+        <ul class="mt-6 space-y-2 text-sm text-ink">
+          <li class="flex gap-2"><span class="text-success">✓</span> 1.200 documentos/mes incluidos</li>
+          <li class="flex gap-2"><span class="text-success">✓</span> Todo lo de Básico</li>
+          <li class="flex gap-2"><span class="text-success">✓</span> Asistente IA (chat) + export Excel</li>
+          <li class="flex gap-2"><span class="text-success">✓</span> Multicanal (email + escáner)</li>
+          <li class="flex gap-2"><span class="text-success">✓</span> Soporte prioritario</li>
+        </ul>
+        <a href="#demo" class="mt-7 rounded-lg bg-brand-600 px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-brand-700">Solicitar demo</a>
+      </div>
+      <!-- Avanzado -->
+      <div class="flex flex-col rounded-2xl border border-line bg-white p-7">
+        <h3 class="text-lg font-semibold">Avanzado</h3>
+        <p class="mt-1 text-sm text-ink-soft">Cooperativa grande / multi-finca</p>
+        <p class="mt-5"><span class="text-4xl font-extrabold">550&nbsp;€</span><span class="text-ink-soft">/mes</span></p>
+        <p class="text-sm text-ink-soft">+ desde 5.000 € de implantación</p>
+        <ul class="mt-6 space-y-2 text-sm text-ink">
+          <li class="flex gap-2"><span class="text-success">✓</span> 3.000 documentos/mes incluidos</li>
+          <li class="flex gap-2"><span class="text-success">✓</span> Todo lo de Estándar</li>
+          <li class="flex gap-2"><span class="text-success">✓</span> Repartos analíticos avanzados</li>
+          <li class="flex gap-2"><span class="text-success">✓</span> Acompañamiento dedicado</li>
+        </ul>
+        <a href="#demo" class="mt-7 rounded-lg border border-brand-600 px-4 py-2.5 text-center text-sm font-semibold text-brand-700 transition hover:bg-brand-50">Solicitar demo</a>
+      </div>
+    </div>
+    <p class="mt-6 text-center text-sm text-ink-soft">La IA cuesta céntimos por documento. Lo que pagas es el tiempo que recuperas.</p>
+  </div>
+</section>
+
+<!-- ====== SEGURIDAD ====== -->
+<section class="mx-auto max-w-5xl px-5 py-16 text-center">
+  <h2 class="text-2xl font-bold tracking-tight sm:text-3xl">Tus datos, en tu casa</h2>
+  <p class="mx-auto mt-4 max-w-2xl text-ink-soft">Recolta es <strong class="text-ink">on-premise</strong>: se instala en tu propio servidor, junto a tu ERP. Las facturas y la contabilidad <strong class="text-ink">nunca salen de tu red</strong>. Cumplimiento RGPD por diseño: el dato vive donde tú decides.</p>
+</section>
+
+<!-- ====== FAQ ====== -->
+<section id="faq" class="bg-white py-20">
+  <div class="mx-auto max-w-3xl px-5">
+    <h2 class="text-center text-3xl font-bold tracking-tight sm:text-4xl">Preguntas frecuentes</h2>
+    <div class="mt-10 divide-y divide-line">
+      <details class="group py-4" open><summary class="flex cursor-pointer items-center justify-between font-semibold">¿Tengo que cambiar mi ERP? <span class="text-brand-600 group-open:rotate-45 transition">+</span></summary><p class="mt-2 text-ink-soft">No. Recolta se conecta a tu ERP actual y trabaja con tu catálogo, tus proveedores y tu analítica. Tu sistema sigue siendo el mismo; cambia la forma de meter los documentos.</p></details>
+      <details class="group py-4"><summary class="flex cursor-pointer items-center justify-between font-semibold">¿Dónde están mis datos? <span class="text-brand-600 group-open:rotate-45 transition">+</span></summary><p class="mt-2 text-ink-soft">En tu servidor. Recolta es on-premise: corre en tu red, junto a tu ERP. Nada se aloja en la nube.</p></details>
+      <details class="group py-4"><summary class="flex cursor-pointer items-center justify-between font-semibold">¿Y si la IA se equivoca? <span class="text-brand-600 group-open:rotate-45 transition">+</span></summary><p class="mt-2 text-ink-soft">La IA solo propone. Tú revisas y confirmas en pantalla antes de que nada llegue a tu ERP. Además, aprende de cada corrección y mejora con el uso.</p></details>
+      <details class="group py-4"><summary class="flex cursor-pointer items-center justify-between font-semibold">¿Cuánto tarda en implantarse? <span class="text-brand-600 group-open:rotate-45 transition">+</span></summary><p class="mt-2 text-ink-soft">Una instalación típica son 2–4 días: conexión a tu ERP, mapeo del catálogo y media jornada de formación. Empiezas a ahorrar tiempo desde la primera semana.</p></details>
+      <details class="group py-4"><summary class="flex cursor-pointer items-center justify-between font-semibold">¿Y si no tengo un ERP comercial? <span class="text-brand-600 group-open:rotate-45 transition">+</span></summary><p class="mt-2 text-ink-soft">Nos adaptamos. Recolta se integra con el ERP que ya uses y, si tu empresa trabaja con un sistema de gestión propio, lo conectamos a lo que tengáis montado. Cuéntanos tu caso y lo valoramos.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ====== CTA / DEMO ====== -->
+<section id="demo" class="hero-grad py-20 text-white">
+  <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-2">
+    <div>
+      <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">Pídenos una demo con tus datos</h2>
+      <p class="mt-4 max-w-md text-lg text-white/80">El momento “ajá” es ver <strong class="text-white">tu propia factura</strong> emparejada contra tu propio catálogo. Lo preparamos contigo, sin compromiso.</p>
+      <div class="mt-6 space-y-2 text-white/80">
+        <p>✉️ <a href="mailto:hola@recolta.es" class="underline decoration-gold/60 underline-offset-2">hola@recolta.es</a></p>
+        <p>📞 +34 000 000 000</p>
+      </div>
+    </div>
+    <form class="rounded-2xl bg-white p-6 text-ink card-shadow" onsubmit="event.preventDefault(); this.reset(); alert('¡Gracias! Te contactaremos en breve. (formulario de demostración)');">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="sm:col-span-2"><label class="text-xs font-medium text-ink-soft">Nombre</label><input required class="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200" placeholder="Tu nombre"></div>
+        <div><label class="text-xs font-medium text-ink-soft">Empresa</label><input class="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200" placeholder="Explotación / cooperativa"></div>
+        <div><label class="text-xs font-medium text-ink-soft">Email</label><input required type="email" class="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200" placeholder="tu@email.com"></div>
+        <div class="sm:col-span-2"><label class="text-xs font-medium text-ink-soft">¿Qué ERP o sistema usas? ¿Cuántos documentos/mes?</label><textarea rows="3" class="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200" placeholder="Cuéntanos un poco de tu caso"></textarea></div>
+      </div>
+      <button class="mt-5 w-full rounded-lg bg-gold px-4 py-3 font-semibold text-brand-900 transition hover:brightness-105">Solicitar demo</button>
+      <p class="mt-3 text-center text-xs text-ink-soft">Sin compromiso. Tus datos no se comparten con terceros.</p>
+    </form>
+  </div>
+</section>
+
+</main>
+
+<!-- ====== FOOTER ====== -->
+<footer class="bg-brand-900 py-10 text-white/70">
+  <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 sm:flex-row">
+    <div class="flex items-center gap-2.5">
+      <span data-iso></span>
+      <span class="text-lg font-semibold text-white">Recolta</span>
+      <span class="ml-2 text-xs text-white/45">by Luyra</span>
+    </div>
+    <p class="text-sm">Lectura con IA de facturas y albaranes · integrada con tu ERP agrícola.</p>
+    <p class="text-xs text-white/45">© 2026 Recolta</p>
+  </div>
+</footer>
+
+<script>
+  // Inserta el isotipo en cada marcador [data-iso]
+  const tpl = document.getElementById('isotipo');
+  document.querySelectorAll('[data-iso]').forEach(el => el.appendChild(tpl.content.cloneNode(true)));
+</script>
+</body>
+</html>
